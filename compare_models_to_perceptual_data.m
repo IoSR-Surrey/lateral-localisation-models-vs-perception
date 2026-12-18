@@ -346,6 +346,8 @@ if ~strcmp(run_mode, 'single')
         this_error.error = func_errormetrics(pooled_pred, pooled_listexp);
         this_error.model_id = model_id;
         this_error.dataset_idx = pooled_dataset_idx;
+        this_error.lateral_errors = lateral_angle_error_metrics( ...
+            pooled_pred, pooled_resp);
         % Pooled datasets mix native resampling units, so use a condition/case
         % bootstrap over the pooled (response, prediction) pairs.
         fit_ci_opts = struct('n_boot', r2_ci_nboot, 'ci_level', r2_ci_level, ...
