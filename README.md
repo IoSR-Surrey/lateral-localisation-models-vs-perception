@@ -162,8 +162,10 @@ and run the script. Each dataset is evaluated for each HRTF and the results are
 written to `model_output_data/`. This will take a while to run, especially 
 `takanen2013` and `saddler2024` models. Set individual `run_*` flags to `false` 
 to skip models whose dependencies you do not have, or use 
-`recompute_model_ids = {'dietz2011'}` to refresh a single model while keeping 
-the rest of the cache.
+`recompute_model_ids = {'dietz2011'}` to refresh a single model while keeping
+the rest of the cache. HRTF lookup templates under `templates/` are built on
+first use; set `recompute_template_ids = {'dietz2011'}` to rebuild a listed
+template even when a cache file already exists.
 
 ## Reproducing the figures and tables
 
@@ -178,8 +180,8 @@ Defaults in `compare_models_to_perceptual_data.m` match the paper:
 `run_mode = 'combined_from_cache'`, `run_multi_hrtf = true`,
 `multi_hrtf_sofa_dir = 'aux_data/HRTFs/collection/'`, 10 000 bootstrap
 resamples (seed 42) for the R² and slope confidence intervals,
-`simon2010_hemisphere = 'separate'`. Figures are written as vector PDFs to
-`figures/`; tables to `model_output_data/`.
+`simon2010_hemisphere = 'separate'`. Figures are written as vector PDFs and
+matching `.fig` files to `figures/`; tables to `model_output_data/`.
 
 Setting `run_mode = 'single'` and `listexp_data_id` evaluates/plots one dataset
 on its own (not part of the paper; also used internally by

@@ -21,7 +21,7 @@ function fig = plot_estimatederror_grid(errors_to_plot, listexp_id, color_info, 
 %                     a single tile's xlim and ylim may differ).
 %   save_opts         (optional) struct with fields enabled (logical),
 %                     output_dir (char/string), and max_width_pt (double).
-%                     When enabled is true, saves a vector PDF via
+%                     When enabled is true, saves a vector PDF and .fig via
 %                     save_figure_for_latex after drawing.
 %   fixed_axis_lim    (optional) two-element vector [lo hi], or a struct with
 %                     fields lim ([lo hi]) and ticks (numeric vector), applied

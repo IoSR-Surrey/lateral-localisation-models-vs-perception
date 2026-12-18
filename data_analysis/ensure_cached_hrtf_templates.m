@@ -4,7 +4,9 @@ function templates = ensure_cached_hrtf_templates(obj_work, fs, sofa_name, cfg)
 %   templates = ENSURE_CACHED_HRTF_TEMPLATES(obj_work, fs, sofa_name, cfg)
 %   loads templates/MC_TEMPLATES_<sofa_name>[_<fs>Hz].mat when present, builds only
 %   templates required by cfg that are absent from the cache, and merges new templates
-%   back into the same .mat file.
+%   back into the same .mat file. Set cfg.recompute_template_ids to a cell array of
+%   model ids (e.g. {'dietz2011'}) to force rebuild of those templates even when
+%   cached.
 
 fs_native = obj_work.Data.SamplingRate;
 template_fs_suffix = '';
@@ -22,7 +24,9 @@ end
 missing_model_ids = {};
 for iSpec = 1:size(specs, 1)
     field_name = specs{iSpec, 2};
-    if ~isfield(cached, field_name) || isempty(cached.(field_name))
+    force_rebuild = isfield(cfg, 'recompute_template_ids') ...
+        && any(strcmp(specs{iSpec, 1}, cfg.recompute_template_ids));
+    if force_rebuild || ~isfield(cached, field_name) || isempty(cached.(field_name))
         missing_model_ids{end + 1} = specs{iSpec, 1}; %#ok<AGROW>
     end
 end
