@@ -16,6 +16,13 @@ function listexp_data = load_listexp_data(authoryear, flag_plot_listexp, opts)
 %                          Model simulation/cache always uses 'separate';
 %                          'fold_lr' is the paper-style L/R pooled analysis view
 %                          (also rebuilt from separate via apply_simon2010_hemisphere_view).
+%                          .simon2010_materials = subset of {'noise',
+%                            'voice', 'cello', 'percu'} (empty/missing = all).
+%                            Only trials with these source materials enter
+%                            the response means / SEM / bootstrap arrays.
+%                            Fit/plot view only: the condition set is the
+%                            same for every subset, and model simulation
+%                            always uses the noise stimulus.
 %
 %   Common output fields
 %       avgResponseVector  [nCond x 1] mean perceived lateral angle per
@@ -44,7 +51,8 @@ switch authoryear
         listexp_data = load_desena2013(flag_plot_listexp);
     case {'simon2010', 'simon2010_separate'}
         simon_mode = resolve_simon2010_hemisphere(authoryear, opts);
-        listexp_data = load_simon2010(simon_mode);
+        simon_materials = resolve_simon2010_materials(opts);
+        listexp_data = load_simon2010(simon_mode, simon_materials);
     case 'llado2026'
         listexp_data = load_llado2026();
     case 'ramirez2024'
@@ -66,6 +74,23 @@ else
 end
 if ~ismember(mode, {'fold_lr', 'separate'})
     error('simon2010: simon2010_hemisphere must be ''fold_lr'' or ''separate'', got ''%s''.', mode);
+end
+end
+
+function materials = resolve_simon2010_materials(opts)
+%RESOLVE_SIMON2010_MATERIALS Normalize and validate the simon2010 material subset.
+% Returns a string row vector; empty/missing selects all four materials.
+allowed_materials = ["noise", "voice", "cello", "percu"];
+
+if isfield(opts, 'simon2010_materials') && ~isempty(opts.simon2010_materials)
+    materials = unique(lower(strtrim(string(opts.simon2010_materials(:))')), 'stable');
+    bad = materials(~ismember(materials, allowed_materials));
+    if ~isempty(bad)
+        error('simon2010: invalid material(s) %s (allowed: %s).', ...
+            strjoin(bad, ', '), strjoin(allowed_materials, ', '));
+    end
+else
+    materials = allowed_materials;
 end
 end
 
@@ -233,7 +258,7 @@ listexp_data.desena2013_NRepetitions = NRepetitions;
 listexp_data.desena2013_filter_meta = re_compute_desena2013_lsp_filter_metadata();
 end
 
-function listexp_data = load_simon2010(hemisphere_mode)
+function listexp_data = load_simon2010(hemisphere_mode, materials)
 %LOAD_SIMON2010 Simon (2010) two-loudspeaker localisation data.
 % avgResponse columns: [ICLD, ICTD_ms, lsp1_angle, lsp2_angle, perceived_angle].
 %
@@ -242,9 +267,17 @@ function listexp_data = load_simon2010(hemisphere_mode)
 %                average over the pooled set (default).
 %   'separate' - Keep right-hemisphere pairs as their own conditions with
 %                signed (negative) angles; correlation plots extend to both sides.
+%
+% materials: string array of source materials to keep ("noise", "voice",
+%   "cello", "percu"); default all four. Only trials presented with these
+%   materials are aggregated.
 
+all_materials = ["noise", "voice", "cello", "percu"];
 if nargin < 1 || isempty(hemisphere_mode)
     hemisphere_mode = 'fold_lr';
+end
+if nargin < 2 || isempty(materials)
+    materials = all_materials;
 end
 
 mat_file = fullfile('aux_data', 'Simon2010', 'simon2010_trials.mat');
@@ -253,6 +286,10 @@ if ~isfile(mat_file)
 end
 
 trials = load(mat_file, 'trials').trials;
+trials = trials(ismember(string(trials.Material), materials), :);
+if isempty(trials)
+    error('simon2010: no trials for material(s) %s.', strjoin(materials, ', '));
+end
 
 % Left: 1->0, 8->45, 7->90, 6->135, 5->180
 % Right: 1->0, 2->-45, 3->-90, 4->-135, 5->-180 (positive = left)
@@ -338,6 +375,7 @@ listexp_data.avgResponseVector = avgResponse(:, 5);
 listexp_data.stdResponseVector = stdResponseVector;
 listexp_data.nTrials = nTrials;
 listexp_data.simon2010_hemisphere = hemisphere_mode;
+listexp_data.simon2010_materials = materials;
 listexp_data.r2_resample = struct('unit', 'nested', ...
     'trials', trials_nested, 'counts', counts);
 end

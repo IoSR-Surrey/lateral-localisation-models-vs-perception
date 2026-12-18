@@ -74,6 +74,13 @@ flag_plot_listexp = 0;
 %   'separate' - keep right-side pairs as separate conditions (axes extend)
 % Keep in sync with simon2010_hemisphere in build_model_output_r2_table.m.
 simon2010_hemisphere = 'separate';
+% Simon (2010) source materials whose responses enter the comparison (fit/plot
+% view only). Any subset of {'noise', 'voice', 'cello', 'percu'}; {} = all
+% four pooled. Models always simulate the noise stimulus (the start of the
+% original noise.wav) on the full condition set, so {'noise'} compares like
+% with like.
+% Keep in sync with simon2010_materials in build_model_output_r2_table.m.
+simon2010_materials = {'noise'};
 
 % Frank (2013) stimulus: false = three 400 ms bursts with 200 ms silence (thesis
 % protocol); true = one 400 ms burst only.
@@ -202,6 +209,9 @@ if strcmp(listexp_data_id, 'simon2010') || strcmp(listexp_data_id, 'simon2010_se
     end
     load_opts.simon2010_hemisphere = 'separate';
 end
+% simon2010_materials is a fit/plot view applied by apply_simon2010_hemisphere_view
+% (simulation uses all trials).
+dataset_load_opts = struct('simon2010_materials', {simon2010_materials});
 listexp_data = load_listexp_data(listexp_data_id, flag_plot_listexp, load_opts);
 % Model dispatch always uses the base dataset id (stimuli / sign correction).
 if startsWith(listexp_data_id, 'simon2010')
@@ -300,7 +310,8 @@ if ~strcmp(run_mode, 'single')
             'compute_r2_ci', compute_r2_ci, ...
             'compute_slope_ci', compute_slope_ci, ...
             'fit_ci_opts', struct('n_boot', r2_ci_nboot, ...
-            'ci_level', r2_ci_level, 'seed', r2_ci_seed)};
+            'ci_level', r2_ci_level, 'seed', r2_ci_seed), ...
+            'load_opts', dataset_load_opts};
         if strcmp(ds_cache_id, 'simon2010')
             assemble_opts = [assemble_opts, ...
                 {'simon2010_hemisphere', simon2010_plot_hemisphere}]; %#ok<AGROW>
@@ -319,7 +330,8 @@ if ~strcmp(run_mode, 'single')
         pooled_est_yerr = [];
         for dsIdx = 1:numel(combined_results)
             [est_pred, est_resp] = get_saved_prediction_and_response_for_model( ...
-                combined_results{dsIdx}, model_id, simon2010_plot_hemisphere);
+                combined_results{dsIdx}, model_id, simon2010_plot_hemisphere, ...
+                dataset_load_opts);
             est_sem = get_saved_model_sem(combined_results{dsIdx}, model_id);
             pooled_pred = [pooled_pred; est_pred(:)]; %#ok<AGROW>
             pooled_resp = [pooled_resp; est_resp(:)]; %#ok<AGROW>
@@ -360,7 +372,7 @@ if ~strcmp(run_mode, 'single')
     if ~isempty(errors_to_plot)
         combined_color_info = build_combined_color_info_for_datasets( ...
             combined_dataset_ids, errors_to_plot{1}.dataset_idx, ...
-            simon2010_plot_hemisphere);
+            simon2010_plot_hemisphere, {}, dataset_load_opts);
     else
         combined_color_info = [];
     end
@@ -405,9 +417,10 @@ if all_fully_cached && load_existing_model_output_data
       'compute_r2_ci', compute_r2_ci, ...
       'compute_slope_ci', compute_slope_ci, ...
       'fit_ci_opts', fit_ci_opts, ...
-      'simon2010_hemisphere', simon2010_plot_hemisphere);
+      'simon2010_hemisphere', simon2010_plot_hemisphere, ...
+      'load_opts', dataset_load_opts);
   plot_assembled_single_dataset_output(loaded_data, skip_plot, plot_equal_xy_limits, ...
-      figure_save_opts, simon2010_plot_hemisphere);
+      figure_save_opts, simon2010_plot_hemisphere, dataset_load_opts);
   return;
 end
 
@@ -542,10 +555,11 @@ else
     preds_sem = struct();
 end
 
-% Optional fold_lr view: responses from native fold loader; preds trial-weighted.
+% Optional fold_lr / materials fit/plot view.
 if strcmp(listexp_data_id, 'simon2010')
     [listexp_data, preds_mean, preds_sem] = apply_simon2010_hemisphere_view( ...
-        listexp_data, simon2010_plot_hemisphere, preds_mean, preds_sem);
+        listexp_data, simon2010_plot_hemisphere, preds_mean, preds_sem, ...
+        dataset_load_opts);
 end
 
 [results, workspace_vars] = build_results_from_predictions( ...
@@ -564,10 +578,13 @@ end
 
 %% Local functions
 function plot_assembled_single_dataset_output(loaded_data, skip_plot, plot_equal_xy_limits, ...
-    figure_save_opts, simon2010_hemisphere)
+    figure_save_opts, simon2010_hemisphere, dataset_load_opts)
 %PLOT_ASSEMBLED_SINGLE_DATASET_OUTPUT Plot from an assembled cache struct.
 if nargin < 5 || isempty(simon2010_hemisphere)
     simon2010_hemisphere = 'fold_lr';
+end
+if nargin < 6 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
 end
 if ~isfield(loaded_data, 'error_struct_names') || isempty(loaded_data.error_struct_names)
     error('Assembled output has no error_struct_names.');
@@ -583,7 +600,7 @@ for k = 1:numel(loaded_data.error_struct_names)
 end
 
 cached_listexp_data = load_listexp_for_view(loaded_data.listexp_data_id, ...
-    simon2010_hemisphere);
+    simon2010_hemisphere, dataset_load_opts);
 cached_color_info = build_color_info_for_dataset( ...
     cached_listexp_data, loaded_data.listexp_data_id);
 if ~skip_plot
@@ -624,17 +641,21 @@ end
 end
 
 function [est_pred, est_resp] = get_saved_prediction_and_response_for_model( ...
-    S, model_id, simon2010_hemisphere)
+    S, model_id, simon2010_hemisphere, dataset_load_opts)
 %GET_SAVED_PREDICTION_AND_RESPONSE_FOR_MODEL Predictions and responses for a model.
 if nargin < 3 || isempty(simon2010_hemisphere)
     simon2010_hemisphere = 'fold_lr';
+end
+if nargin < 4 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
 end
 est_pred = get_saved_model_predictions(S, model_id);
 if ~isfield(S, 'listexp_data_id')
     error('Missing listexp_data_id in saved output.');
 end
 
-listexp_data_local = load_listexp_for_view(S.listexp_data_id, simon2010_hemisphere);
+listexp_data_local = load_listexp_for_view(S.listexp_data_id, ...
+    simon2010_hemisphere, dataset_load_opts);
 est_resp = listexp_data_local.avgResponseVector(:);
 
 if numel(est_pred) ~= numel(est_resp)
@@ -643,10 +664,17 @@ if numel(est_pred) ~= numel(est_resp)
 end
 end
 
-function listexp_data = load_listexp_for_view(dataset_id, simon2010_hemisphere)
+function listexp_data = load_listexp_for_view(dataset_id, simon2010_hemisphere, ...
+    dataset_load_opts)
 %LOAD_LISTEXP_FOR_VIEW Load perceptual data for the current fit/plot view.
+if nargin < 3 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
+end
 if startsWith(dataset_id, 'simon2010')
     load_opts = struct('simon2010_hemisphere', simon2010_hemisphere);
+    if isfield(dataset_load_opts, 'simon2010_materials')
+        load_opts.simon2010_materials = dataset_load_opts.simon2010_materials;
+    end
     listexp_data = load_listexp_data('simon2010', 0, load_opts);
     listexp_data.listexp_data_id = 'simon2010';
 else

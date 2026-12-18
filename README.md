@@ -122,7 +122,7 @@ No perceptual data are tracked in this repository (third-party data). Each
 | --- | --- | --- |
 | frank2013 | public ([IEM ListExData](https://opendata.iem.at/projects/listening_experiment_data/)) | included in `download_dependencies` (or `download_frank2013`) |
 | ramirez2024 | public ([Zenodo 10.5281/zenodo.10655341](https://doi.org/10.5281/zenodo.10655341)) | included in `download_dependencies` (or `download_ramirez2024` then `convert_ramirez2024_xlsx_to_mat`) |
-| simon2010 | on request from the authors | `original data/resultsmain.xls` → `convert_simon2010_xls_to_mat` |
+| simon2010 | perceptual data on request from the authors; `noise.wav` tracked here | `original data/resultsmain.xls` → `convert_simon2010_xls_to_mat` (+ tracked `original data/noise.wav` to recompute) |
 | desena2013 | on request from the authors | `results_localisation_desena2013/<listener>/response_sm*.mat` (+ `output_files_desena2013/*.txt` to recompute) |
 | llado2026 | on request from the authors | `expResultsTable.mat`, `llado2026_allresults.mat` (+ `stimuli_KEMAR/wavfiles/*.wav` to recompute) |
 

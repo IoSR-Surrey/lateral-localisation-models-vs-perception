@@ -22,7 +22,8 @@ function bin_signal = generate_stimuli(authoryear, sofa_file, listexp_data, pres
 %                           silence (default false).
 %
 %   Each dataset's noise is drawn with the RNG state set by the caller, so the
-%   stimuli are reproducible for a fixed seed.
+%   stimuli are reproducible for a fixed seed. simon2010 instead uses the
+%   start of the original aux_data/Simon2010/original data/noise.wav.
 
 if nargin < 4 || isempty(presentation_lvl)
     presentation_lvl = NaN;
@@ -129,15 +130,45 @@ function bin_signal = generate_simon2010(obj, listexp_data, presentation_lvl)
 %GENERATE_SIMON2010 Two-loudspeaker stimuli with inter-channel level/time differences.
 % Each trial sums two HRTF-convolved noise bursts; the second is delayed by
 % the inter-channel time difference (ICTD) and scaled by the level difference
-% (ICLD).
+% (ICLD). The burst is the start of the original experiment's noise.wav.
+
+% Length of the original noise excerpt used as the stimulus, in seconds.
+% Tweak this to change the Simon2010 stimulus duration.
+simon2010_noise_duration_s = 0.5;
 
 fs = obj.Data.SamplingRate;
 
-% Noise burst with raised-cosine on/off ramps and short leading/trailing silence.
-noise = [zeros(round(fs / 1000), 1); randn(fs / 5, 1); zeros(round(fs / 1000), 1)];
-w = cos(2 * pi * 5 * (1 / fs:1 / fs:1 / 20)').^2;
-noise(1:length(w)) = noise(1:length(w)) .* w(end:-1:1);
-noise(end - length(w) + 1:end) = noise(end - length(w) + 1:end) .* w;
+repo_root = fileparts(fileparts(mfilename('fullpath')));
+noise_file = fullfile(repo_root, 'aux_data', 'Simon2010', 'original data', 'noise.wav');
+if ~isfile(noise_file)
+    error('simon2010: missing noise stimulus file %s.', noise_file);
+end
+[noise, fs_noise] = audioread(noise_file);
+noise = noise(:, 1);
+if fs_noise ~= fs
+    [resample_p, resample_q] = rat(fs / fs_noise);
+    noise = resample(noise, resample_p, resample_q);
+end
+
+n_noise_samples = round(simon2010_noise_duration_s * fs);
+if numel(noise) < n_noise_samples
+    error('simon2010: %s is %.3f s long, shorter than the requested %.3f s.', ...
+        noise_file, numel(noise) / fs, simon2010_noise_duration_s);
+end
+noise = noise(1:n_noise_samples);
+
+% 5 ms raised-cosine onset and offset fades on the truncated WAV.
+simon2010_fade_s = 0.005;
+n_fade = round(simon2010_fade_s * fs);
+if 2 * n_fade > numel(noise)
+    error(['simon2010: simon2010_noise_duration_s (%.3f s) is too short for ' ...
+        'the %.0f ms onset and offset fades.'], ...
+        simon2010_noise_duration_s, simon2010_fade_s * 1000);
+end
+w_onset = cos(linspace(pi / 2, 0, n_fade)').^2;
+w_offset = cos(linspace(0, pi / 2, n_fade)').^2;
+noise(1:n_fade) = noise(1:n_fade) .* w_onset;
+noise(end - n_fade + 1:end) = noise(end - n_fade + 1:end) .* w_offset;
 
 nTrials = size(listexp_data.avgResponse, 1);
 bin_input = cell(nTrials, 1);

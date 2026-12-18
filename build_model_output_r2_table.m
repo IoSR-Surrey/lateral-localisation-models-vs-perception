@@ -61,6 +61,10 @@ combined_dataset_ids = {'llado2026', 'ramirez2024', 'desena2013', 'frank2013', '
 % Must match simon2010_hemisphere in compare_models_to_perceptual_data.m.
 % Caches store directed (separate) conditions; this selects the fit/plot view.
 simon2010_hemisphere = 'separate';
+% Must match simon2010_materials in compare_models_to_perceptual_data.m.
+% Simon (2010) source materials whose responses enter the fits: any subset of
+% {'noise', 'voice', 'cello', 'percu'}; {} = all four pooled.
+simon2010_materials = {'noise'};
 show_r2_plot = true;
 save_r2_plot = true;
 figure_output_dir = 'figures';
@@ -128,7 +132,8 @@ for iDataset = 1:numel(per_dataset_ids)
             'compute_r2_ci', compute_fit_ci, ...
             'compute_slope_ci', compute_fit_ci, ...
             'fit_ci_opts', fit_ci_opts, ...
-            'simon2010_hemisphere', simon2010_hemisphere};
+            'simon2010_hemisphere', simon2010_hemisphere, ...
+            'load_opts', struct('simon2010_materials', {simon2010_materials})};
         if ~isempty(enabled_model_ids)
             assemble_args = [{'model_ids', enabled_model_ids}, assemble_args]; %#ok<AGROW>
         end
@@ -585,8 +590,11 @@ if startsWith(dataset_id, 'simon2010')
     if isfield(S, 'simon2010_hemisphere') && ~isempty(S.simon2010_hemisphere)
         mode = char(string(S.simon2010_hemisphere));
     end
-    listexp_data = load_listexp_data('simon2010', 0, ...
-        struct('simon2010_hemisphere', mode));
+    simon_load_opts = struct('simon2010_hemisphere', mode);
+    if isfield(S, 'simon2010_materials')
+        simon_load_opts.simon2010_materials = S.simon2010_materials;
+    end
+    listexp_data = load_listexp_data('simon2010', 0, simon_load_opts);
     listexp_data.listexp_data_id = 'simon2010';
 else
     listexp_data = load_listexp_data(dataset_id, 0);
