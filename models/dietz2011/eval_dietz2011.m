@@ -1,18 +1,24 @@
 function est_angle = eval_dietz2011(bin_signals, fs, template, window_size, hop_size, Nwindows, use_parallel)
-%EVAL_DIETZ2011 Estimate lateral angle per signal with the Dietz (2011) model.
+%EVAL_DIETZ2011 Estimate lateral angle per signal with Dietz (2011) via Wierstorf (2013).
 %
 %   est_angle = EVAL_DIETZ2011(bin_signals, fs, template, window_size,
-%   hop_size, Nwindows) runs the AMT dietz2011 model and, per analysis
-%   window, unwraps the fine-structure and envelope ITDs (dietz2011_unwrapitd)
-%   before mapping the median ITD to an angle via the lookup table.
+%   hop_size, Nwindows) runs the AMT wierstorf2013_estimateazimuth function
+%   with the dietz2011 binaural model on each analysis window, using the
+%   same options as AMT wierstorf2013 ('no_spectral_weighting',
+%   'remove_outlier') and the signal sampling rate. Only fine-structure
+%   channels (<= 1400 Hz) are used; time samples are selected by the
+%   interaural-coherence criterion of Dietz et al. (2011).
 %
 %   est_angle = EVAL_DIETZ2011(..., use_parallel) sets whether the per-signal
 %   loop uses parallel workers (default true; false forces serial).
 %
+%   Windowing slices the input signal (the AMT function takes a waveform),
+%   so the model restarts in every window.
+%
 %   Inputs
 %       bin_signals   Cell array of [nSamples x 2] binaural signals.
 %       fs            Sampling rate in Hz.
-%       template      ITD-to-angle lookup table.
+%       template      ITD-to-angle lookup table (dietz2011 template).
 %       window_size   Analysis window length in samples.
 %       hop_size      Hop between successive windows in samples.
 %       Nwindows      Number of analysis windows.
@@ -34,25 +40,15 @@ est_angle = nan(1, nSignals);
 
 parfor (isig = 1:nSignals, maxWorkers)
     bin_stim = bin_signals{isig};
-    [fine, ~, ild_tmp, env] = dietz2011(bin_stim, fs);
 
     est_angle_time = nan(Nwindows, 1);
     for itw = 1:Nwindows
         sample_start = 1 + (itw - 1) * hop_size;
         sample_end = window_size + (itw - 1) * hop_size;
 
-        itd_tmp = dietz2011_unwrapitd(fine.itd(sample_start:sample_end, :), ...
-            ild_tmp(sample_start:sample_end, 1:12), ...
-            fine.f_inst(sample_start:sample_end, :), 2.5);
-        env_itd_tmp = dietz2011_unwrapitd(env.itd(sample_start:sample_end, :), ...
-            ild_tmp(sample_start:sample_end, 13:23), ...
-            env.f_inst(sample_start:sample_end, :), 2.5);
-
-        itd = zeros(1, 23);
-        itd(1:12) = median(itd_tmp, 1);
-        itd(13:23) = median(env_itd_tmp, 1);
-
-        est_angle_time(itw) = median(itd2angle(itd, template), 'omitnan');
+        est_angle_time(itw) = wierstorf2013_estimateazimuth( ...
+            bin_stim(sample_start:sample_end, :), template, ...
+            'dietz2011', 'no_spectral_weighting', 'remove_outlier', 'fs', fs);
     end
     est_angle(isig) = mean(est_angle_time);
 end
