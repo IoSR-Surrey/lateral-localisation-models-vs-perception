@@ -223,6 +223,9 @@ grids (`plot_estimatederror_grid`, `run_combined_off_centre_plot`).
 `build_model_output_r2_table.m` assembles the same cache pieces
 (`assemble_model_output`), computes per-dataset and pooled R²/slope with
 CIs and writes the CSV/LaTeX tables and the R² plot.
+`investigate_extended_re_parameters.m` compares the two rE-stitt2016 and
+rE-kurz2017 parameter settings and writes
+`model_output_data/extended_re_parameters/rE_comparison.csv`.
 
 ## License and citation
 
