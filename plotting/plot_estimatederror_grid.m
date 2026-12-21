@@ -137,6 +137,13 @@ if ~isempty(fixed_ticks)
         tile_axes(k).YTick = fixed_ticks;
     end
 end
+% Re-assert square plot boxes after limit unification / fixed limits;
+% tiledlayout may leave rectangular tiles even when xlim == ylim.
+if equal_xy_limits
+    for k = 1:n
+        axis(tile_axes(k), 'square');
+    end
+end
 
 % Hide redundant y tick labels on interior columns. Every tile keeps its
 % x tick labels. Shared xlim/ylim keep auto-chosen tick positions aligned.

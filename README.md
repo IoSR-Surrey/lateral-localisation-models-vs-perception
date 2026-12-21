@@ -20,6 +20,7 @@ averaged over eight individual HRTFs.
 | --- | --- | --- |
 | Combined-dataset model fit grid | `compare_models_to_perceptual_data` | `figures/model_summary_simon2010_desena2013_frank2013_ramirez2024_llado2026.pdf` |
 | Off-centre model fit grid | `compare_models_to_perceptual_data` | `figures/model_summary_off_centre.pdf` |
+| Per-dataset model fit grids | `compare_models_to_perceptual_data` | `figures/model_summary_<dataset_id>.pdf` (one per dataset in `combined_dataset_ids`) |
 | R² comparison plot | `build_model_output_r2_table` | `figures/model_output_r2_comparison.pdf` |
 | R² / slope table | `build_model_output_r2_table` | `model_output_data/model_output_r2_table.{csv,tex}` |
 | Average run-time table | `build_model_output_r2_table` | `model_output_data/model_output_runtime_table.tex` |

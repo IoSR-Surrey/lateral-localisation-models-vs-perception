@@ -11,6 +11,9 @@
 %   figures/model_summary_off_centre.pdf
 %       Same, restricted to the off-centre listening positions of desena2013,
 %       frank2013 and llado2026 (P1-P3).
+%   figures/model_summary_<dataset_id>.pdf
+%       One grid per dataset in combined_dataset_ids (simon2010, desena2013,
+%       frank2013, ramirez2024, llado2026).
 %
 % Model predictions are averaged over the HRTFs in multi_hrtf_sofa_dir
 % (8 SOFA files: SONICOM P0001/P0003/P0005/P0006 and ARI nh1059/nh1188/
@@ -87,9 +90,10 @@ simon2010_materials = {'noise'};
 % protocol); true = one 400 ms burst only.
 frank2013_single_burst = true;
 
-% Plot axis behaviour: when true, every tile's xlim equals its ylim (square
-% plot, y=x bisects the axes). When false, x and y scale independently but
-% stay consistent across all tiles in a grid figure.
+% Combined / off-centre grids: when true, every tile's xlim equals its ylim
+% (square plot, y=x bisects the axes). When false, x and y scale
+% independently but stay consistent across all tiles in a grid figure.
+% Individual-dataset grids always use equal x/y limits.
 plot_equal_xy_limits = false;
 
 % Figure export for LaTeX manuscript (vector PDF + .fig, paper-width figures).
@@ -395,6 +399,17 @@ if ~strcmp(run_mode, 'single')
             skip_plot, plot_equal_xy_limits, figure_save_opts, ...
             simon2010_plot_hemisphere);
     end
+
+    % Also plot one figure per individual dataset from each assembled cache.
+    for dsIdx = 1:numel(combined_results)
+        S = combined_results{dsIdx};
+        if ~isfield(S, 'error_struct_names') || isempty(S.error_struct_names)
+            continue
+        end
+        plot_assembled_single_dataset_output( ...
+            S, skip_plot, true, figure_save_opts, ...
+            simon2010_plot_hemisphere, dataset_load_opts);
+    end
     return
 end
 
@@ -422,7 +437,7 @@ if all_fully_cached && load_existing_model_output_data
       'fit_ci_opts', fit_ci_opts, ...
       'simon2010_hemisphere', simon2010_plot_hemisphere, ...
       'load_opts', dataset_load_opts);
-  plot_assembled_single_dataset_output(loaded_data, skip_plot, plot_equal_xy_limits, ...
+  plot_assembled_single_dataset_output(loaded_data, skip_plot, true, ...
       figure_save_opts, simon2010_plot_hemisphere, dataset_load_opts);
   return;
 end
@@ -577,7 +592,7 @@ errors_to_plot = assemble_errors_to_plot(results, enabled_model_ids);
 if ~skip_plot
     single_color_info = build_color_info_for_dataset(listexp_data, listexp_data.listexp_data_id);
     plot_estimatederror_grid(errors_to_plot, listexp_data.listexp_data_id, ...
-        single_color_info, plot_equal_xy_limits, figure_save_opts);
+        single_color_info, true, figure_save_opts);
 end
 
 %% Local functions

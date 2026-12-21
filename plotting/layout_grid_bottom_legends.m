@@ -71,7 +71,12 @@ end
 
 colorbar_row_h = 0;
 if use_colorbar
-    colorbar_row_h = 0.036;
+    % Extra height when a cue title sits above the horizontal bar.
+    if strlength(string(colorbar_label)) > 0
+        colorbar_row_h = 0.052;
+    else
+        colorbar_row_h = 0.036;
+    end
 end
 
 group_gap = 0.005;
@@ -105,11 +110,17 @@ if use_colorbar
     end
     cb.Units = 'normalized';
     cb_w = min(0.62, max(0.36, 0.12 + 0.04 * numel(tile_axes)));
-    cb.Position = [center_x - cb_w / 2, cursor_y, cb_w, colorbar_row_h * 0.72];
+    % Keep the bar in the lower part of the reserved row so a title above
+    % it (matching discrete legend titles) stays inside the figure.
+    bar_h = min(0.026, colorbar_row_h * 0.55);
+    cb.Position = [center_x - cb_w / 2, cursor_y, cb_w, bar_h];
     cb.FontSize = pub_fs.legend;
     if ~isempty(colorbar_label)
-        cb.Label.String = colorbar_label;
-        cb.Label.FontSize = pub_fs.legend_title;
+        % Horizontal ColorBar.Label sits below the bar and is clipped at the
+        % figure edge; title(cb, ...) places the cue name above the bar.
+        cb.Label.String = '';
+        title(cb, colorbar_label, 'FontSize', pub_fs.legend_title, ...
+            'Interpreter', 'none');
     end
     cursor_y = cursor_y + colorbar_row_h + 0.008;
 end

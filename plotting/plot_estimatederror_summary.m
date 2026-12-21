@@ -521,6 +521,11 @@ function [errormetrics] = plot_estimatederror_summary(error_struct,listexp_id,co
     end
     xlim(ax, xlim_data);
     ylim(ax, ylim_data);
+    % Equal limits alone do not make a square plot box in a rectangular
+    % tile; axis square keeps physical x/y size matched so y=x is 45°.
+    if equal_xy_limits
+        axis(ax, 'square');
+    end
     if standalone
         xlabel(ax, 'Perceived angle (°)')
         ylabel(ax, 'Estimated angle (°)')
