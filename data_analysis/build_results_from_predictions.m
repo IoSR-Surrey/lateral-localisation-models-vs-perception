@@ -118,5 +118,6 @@ if compute_r2_ci
 end
 if compute_slope_ci
     err.slope_ci = bootstrap_slope_ci(est_angle, listexp_data, fit_ci_opts);
+    err.intercept_ci = bootstrap_intercept_ci(est_angle, listexp_data, fit_ci_opts);
 end
 end

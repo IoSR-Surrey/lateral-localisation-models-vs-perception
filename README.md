@@ -180,7 +180,7 @@ build_model_output_r2_table         % R^2 plot, R^2/slope table, run-time table
 Defaults in `compare_models_to_perceptual_data.m` match the paper:
 `run_mode = 'combined_from_cache'`, `run_multi_hrtf = true`,
 `multi_hrtf_sofa_dir = 'aux_data/HRTFs/collection/'`, 10 000 bootstrap
-resamples (seed 42) for the R² and slope confidence intervals,
+resamples (seed 42) for the R², slope, and intercept confidence intervals,
 `simon2010_hemisphere = 'separate'`. Figures are written as vector PDFs and
 matching `.fig` files to `figures/`; tables to `model_output_data/`.
 
@@ -221,8 +221,9 @@ figures/               Generated figures (git-ignored).
 `models/<model>/eval_<model>.m` wrapper (`evaluate_models_for_hrtf`), saves the
 predictions as per-model cache pieces, averages them over HRTFs
 (`aggregate_hrtf_predictions`), fits them to the perceptual responses
-(`func_errormetrics`, `bootstrap_r2_ci`, `bootstrap_slope_ci`) and plots the
-grids (`plot_estimatederror_grid`, `run_combined_off_centre_plot`).
+(`func_errormetrics`, `bootstrap_r2_ci`, `bootstrap_slope_ci`,
+`bootstrap_intercept_ci`) and plots the grids (`plot_estimatederror_grid`,
+`run_combined_off_centre_plot`).
 `build_model_output_r2_table.m` assembles the same cache pieces
 (`assemble_model_output`), computes per-dataset and pooled R²/slope with
 CIs and writes the CSV/LaTeX tables and the R² plot.

@@ -490,7 +490,7 @@ function [errormetrics] = plot_estimatederror_summary(error_struct,listexp_id,co
     end
     grid(ax, 'on');
     % Single multiline text keeps line spacing consistent in screen and PDF.
-    annotation_label = build_fit_annotation_label(error_struct, listexp_id);
+    annotation_label = build_fit_annotation_label(error_struct);
     text(ax, 0.04, 0.96, annotation_label, ...
         'Units', 'normalized', ...
         'HorizontalAlignment', 'left', ...
@@ -726,8 +726,8 @@ pad = padding_frac * rng_val;
 lim = [lo - pad, hi + pad];
 end
 
-function label = build_fit_annotation_label(error_struct, listexp_id)
-%BUILD_FIT_ANNOTATION_LABEL Multiline R^2, beta1, and optional beta0 text.
+function label = build_fit_annotation_label(error_struct)
+%BUILD_FIT_ANNOTATION_LABEL Multiline R^2, beta1, and beta0 text.
 r2_label = ['R^2 = ' num2str(round(error_struct.error.Rsquared.Ordinary, 2))];
 if isfield(error_struct, 'r2_ci') && isstruct(error_struct.r2_ci) ...
         && isfield(error_struct.r2_ci, 'r2_ci') ...
@@ -737,14 +737,8 @@ if isfield(error_struct, 'r2_ci') && isstruct(error_struct.r2_ci) ...
         num2str(round(error_struct.r2_ci.r2_ci(2), 2)) ']'];
 end
 
-lines = {r2_label, format_slope_annotation(error_struct)};
-position_id = '';
-if isfield(error_struct, 'position_id')
-    position_id = error_struct.position_id;
-end
-if is_off_centre_listener_position(position_id, listexp_id)
-    lines{end + 1} = format_intercept_annotation(error_struct); %#ok<AGROW>
-end
+lines = {r2_label, format_slope_annotation(error_struct), ...
+    format_intercept_annotation(error_struct)};
 label = strjoin(lines, newline);
 end
 

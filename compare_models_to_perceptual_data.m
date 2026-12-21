@@ -7,7 +7,8 @@
 %
 %   figures/model_summary_simon2010_desena2013_frank2013_ramirez2024_llado2026.pdf
 %       Combined-dataset fit: every model's predictions against the pooled
-%       perceptual responses of the five datasets, with R^2 / slope CIs.
+%       perceptual responses of the five datasets, with R^2 / slope /
+%       intercept CIs.
 %   figures/model_summary_off_centre.pdf
 %       Same, restricted to the off-centre listening positions of desena2013,
 %       frank2013 and llado2026 (P1-P3).
@@ -105,9 +106,10 @@ figure_save_opts = struct( ...
     'output_dir', figure_output_dir, ...
     'max_width_pt', latex_fig_widths.paper_width_pt);
 
-% R^2 / slope bootstrap confidence-interval options. The resampling scheme per
-% dataset is defined in load_listexp_data (nested for desena2013/llado2026,
-% condition/case otherwise and for the pooled combined fit).
+% R^2 / slope / intercept bootstrap confidence-interval options. The
+% resampling scheme per dataset is defined in load_listexp_data (nested for
+% desena2013/llado2026, condition/case otherwise and for the pooled combined
+% fit). Intercept CIs are computed whenever slope CIs are.
 compute_r2_ci = true;
 compute_slope_ci = true;
 r2_ci_nboot = 10000;
@@ -365,6 +367,8 @@ if ~strcmp(run_mode, 'single')
         end
         if compute_slope_ci
             this_error.slope_ci = bootstrap_slope_ci(pooled_pred, pooled_listexp, fit_ci_opts);
+            this_error.intercept_ci = bootstrap_intercept_ci( ...
+                pooled_pred, pooled_listexp, fit_ci_opts);
         end
         if ~isempty(pooled_est_yerr) && numel(pooled_est_yerr) == numel(pooled_pred)
             this_error.est_yerr = pooled_est_yerr;
