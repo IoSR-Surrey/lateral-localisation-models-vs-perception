@@ -171,7 +171,7 @@ if cfg.run_extended_re
     re_cfg = struct();
     re_cfg.speed_of_sound_mps = 345;
     re_cfg.delay_weight_db_per_s = -1000; % Original Kurz & Frank (2017) uses -250, but Frank (2023) uses -1000, which seems to fit the data better
-    re_cfg.alpha = 0.1;
+    re_cfg.alpha = 0.5; % Although Sitt (2016) applies 0.1 for short stimuli and 0.5 for continuous, our comparison (investigate_extended_re_parameters) suggest 0.5 fits most of the data best
     re_cfg.sign_correction = re_get_sign_correction(listexp_data_id);
     re_cfg.fs = fs;
 

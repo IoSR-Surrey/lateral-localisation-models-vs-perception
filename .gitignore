@@ -16,6 +16,7 @@ aux_data/**
 !aux_data/**/
 !aux_data/**/*.m
 !aux_data/**/README.md
+!aux_data/Simon2010/original data/noise.wav
 *.sofa
 
 # Editor / OS / tooling

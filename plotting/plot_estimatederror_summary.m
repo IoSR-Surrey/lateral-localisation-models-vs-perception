@@ -490,13 +490,23 @@ function [errormetrics] = plot_estimatederror_summary(error_struct,listexp_id,co
     end
     grid(ax, 'on');
     % Single multiline text keeps line spacing consistent in screen and PDF.
-    annotation_label = build_fit_annotation_label(error_struct, listexp_id);
+    annotation_label = build_fit_annotation_label(error_struct);
     text(ax, 0.04, 0.96, annotation_label, ...
         'Units', 'normalized', ...
         'HorizontalAlignment', 'left', ...
         'VerticalAlignment', 'top', ...
         'Interpreter', 'tex', ...
         'Color', 'red', 'FontSize', annotation_fontsize);
+    % Lateral angle errors go bottom-right; the fit metrics own the top-left.
+    lateral_error_label = build_lateral_error_annotation_label(error_struct);
+    if ~isempty(lateral_error_label)
+        text(ax, 0.96, 0.04, lateral_error_label, ...
+            'Units', 'normalized', ...
+            'HorizontalAlignment', 'right', ...
+            'VerticalAlignment', 'bottom', ...
+            'Interpreter', 'tex', ...
+            'Color', 'red', 'FontSize', annotation_fontsize);
+    end
     % Pick axis limits driven by the actual data so all points are clearly
     % visible. By default x and y are scaled independently; set the
     % equal_xy_limits toggle to force them to share a single range (square
@@ -511,6 +521,11 @@ function [errormetrics] = plot_estimatederror_summary(error_struct,listexp_id,co
     end
     xlim(ax, xlim_data);
     ylim(ax, ylim_data);
+    % Equal limits alone do not make a square plot box in a rectangular
+    % tile; axis square keeps physical x/y size matched so y=x is 45°.
+    if equal_xy_limits
+        axis(ax, 'square');
+    end
     if standalone
         xlabel(ax, 'Perceived angle (°)')
         ylabel(ax, 'Estimated angle (°)')
@@ -711,8 +726,8 @@ pad = padding_frac * rng_val;
 lim = [lo - pad, hi + pad];
 end
 
-function label = build_fit_annotation_label(error_struct, listexp_id)
-%BUILD_FIT_ANNOTATION_LABEL Multiline R^2, beta1, and optional beta0 text.
+function label = build_fit_annotation_label(error_struct)
+%BUILD_FIT_ANNOTATION_LABEL Multiline R^2, beta1, and beta0 text.
 r2_label = ['R^2 = ' num2str(round(error_struct.error.Rsquared.Ordinary, 2))];
 if isfield(error_struct, 'r2_ci') && isstruct(error_struct.r2_ci) ...
         && isfield(error_struct.r2_ci, 'r2_ci') ...
@@ -722,15 +737,58 @@ if isfield(error_struct, 'r2_ci') && isstruct(error_struct.r2_ci) ...
         num2str(round(error_struct.r2_ci.r2_ci(2), 2)) ']'];
 end
 
-lines = {r2_label, format_slope_annotation(error_struct)};
-position_id = '';
-if isfield(error_struct, 'position_id')
-    position_id = error_struct.position_id;
-end
-if is_off_centre_listener_position(position_id, listexp_id)
-    lines{end + 1} = format_intercept_annotation(error_struct); %#ok<AGROW>
-end
+lines = {r2_label, format_slope_annotation(error_struct), ...
+    format_intercept_annotation(error_struct)};
 label = strjoin(lines, newline);
+end
+
+function label = build_lateral_error_annotation_label(error_struct)
+%BUILD_LATERAL_ERROR_ANNOTATION_LABEL Multiline MAE and SME text (degrees).
+%
+%   MAE is the mean absolute lateral error and SME the signed mean error,
+%   mean(estimated - perceived). Both are read from
+%   error_struct.lateral_errors when present, and otherwise recomputed from
+%   the data behind the fitted linear model. Returns '' when neither value
+%   is available.
+    label = '';
+    lateral_errors = [];
+    if isfield(error_struct, 'lateral_errors') ...
+            && isstruct(error_struct.lateral_errors) ...
+            && isfield(error_struct.lateral_errors, 'meanAbs') ...
+            && isfield(error_struct.lateral_errors, 'bias')
+        lateral_errors = error_struct.lateral_errors;
+    elseif isfield(error_struct, 'error')
+        try
+            lm = error_struct.error;
+            perceived = lm.Variables.(lm.PredictorNames{1});
+            estimated = lm.Variables.(lm.ResponseName);
+            lateral_errors = lateral_angle_error_metrics(estimated, perceived);
+        catch
+            % Leave the tile without MAE/SME if the errors cannot be derived.
+            lateral_errors = [];
+        end
+    end
+    if isempty(lateral_errors) ...
+            || ~(isfinite(lateral_errors.meanAbs) || isfinite(lateral_errors.bias))
+        return
+    end
+    label = strjoin({ ...
+        ['MAE = ' format_lateral_error_value(lateral_errors.meanAbs)], ...
+        ['SME = ' format_lateral_error_value(lateral_errors.bias)]}, newline);
+end
+
+function txt = format_lateral_error_value(val)
+%FORMAT_LATERAL_ERROR_VALUE One-decimal text with degree sign (TeX).
+    if ~isfinite(val)
+        txt = 'n/a';
+        return
+    end
+    val = round(val, 1);
+    if val == 0
+        % Avoid printing a negative zero for tiny negative errors.
+        val = 0;
+    end
+    txt = sprintf('%.1f^\\circ', val);
 end
 
 function label = format_slope_annotation(error_struct)

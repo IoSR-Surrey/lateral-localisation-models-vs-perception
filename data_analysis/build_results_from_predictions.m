@@ -105,6 +105,8 @@ function err = make_error_struct_local(est_angle, listexp_data, model_id, ...
 err = struct();
 err.error = func_errormetrics(est_angle, listexp_data);
 err.model_id = model_id;
+err.lateral_errors = lateral_angle_error_metrics(est_angle, ...
+    listexp_data.avgResponseVector);
 err = attach_fit_ci_local(err, est_angle, listexp_data, ...
     compute_r2_ci, compute_slope_ci, fit_ci_opts);
 end
@@ -116,5 +118,6 @@ if compute_r2_ci
 end
 if compute_slope_ci
     err.slope_ci = bootstrap_slope_ci(est_angle, listexp_data, fit_ci_opts);
+    err.intercept_ci = bootstrap_intercept_ci(est_angle, listexp_data, fit_ci_opts);
 end
 end

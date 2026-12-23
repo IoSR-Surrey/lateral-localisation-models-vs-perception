@@ -21,7 +21,7 @@ function fig = plot_estimatederror_grid(errors_to_plot, listexp_id, color_info, 
 %                     a single tile's xlim and ylim may differ).
 %   save_opts         (optional) struct with fields enabled (logical),
 %                     output_dir (char/string), and max_width_pt (double).
-%                     When enabled is true, saves a vector PDF via
+%                     When enabled is true, saves a vector PDF and .fig via
 %                     save_figure_for_latex after drawing.
 %   fixed_axis_lim    (optional) two-element vector [lo hi], or a struct with
 %                     fields lim ([lo hi]) and ticks (numeric vector), applied
@@ -135,6 +135,13 @@ if ~isempty(fixed_ticks)
     for k = 1:n
         tile_axes(k).XTick = fixed_ticks;
         tile_axes(k).YTick = fixed_ticks;
+    end
+end
+% Re-assert square plot boxes after limit unification / fixed limits;
+% tiledlayout may leave rectangular tiles even when xlim == ylim.
+if equal_xy_limits
+    for k = 1:n
+        axis(tile_axes(k), 'square');
     end
 end
 

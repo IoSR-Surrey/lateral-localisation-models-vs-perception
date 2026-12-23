@@ -1,5 +1,5 @@
 function color_info = build_combined_color_info_for_datasets( ...
-    dataset_ids, dataset_idx, simon2010_hemisphere, trial_masks)
+    dataset_ids, dataset_idx, simon2010_hemisphere, trial_masks, dataset_load_opts)
 %BUILD_COMBINED_COLOR_INFO_FOR_DATASETS Color/shape encoding for pooled plots.
 %  dataset_ids   cell array of dataset id strings (pool order).
 %  dataset_idx   vector of 1..numel(dataset_ids) labels, one per pooled point.
@@ -7,12 +7,17 @@ function color_info = build_combined_color_info_for_datasets( ...
 %  simon2010_hemisphere  Optional 'fold_lr' (default) or 'separate' view.
 %  trial_masks   Optional cell array of logical masks (one per dataset). When
 %                provided, resp_xerr is subset to those trials before pooling.
+%  dataset_load_opts  Optional load_listexp_data options (simon2010_materials)
+%                matching assembled fits.
 
 if nargin < 3 || isempty(simon2010_hemisphere)
     simon2010_hemisphere = 'fold_lr';
 end
 if nargin < 4
     trial_masks = {};
+end
+if nargin < 5 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
 end
 
 legend_labels = cellfun(@format_dataset_plot_label, dataset_ids, ...
@@ -33,8 +38,11 @@ for dsIdx = 1:numel(dataset_ids)
 
     ds_id = dataset_ids{dsIdx};
     if startsWith(ds_id, 'simon2010')
-        listexp_data = load_listexp_data('simon2010', 0, ...
-            struct('simon2010_hemisphere', simon2010_hemisphere));
+        simon_load_opts = struct('simon2010_hemisphere', simon2010_hemisphere);
+        if isfield(dataset_load_opts, 'simon2010_materials')
+            simon_load_opts.simon2010_materials = dataset_load_opts.simon2010_materials;
+        end
+        listexp_data = load_listexp_data('simon2010', 0, simon_load_opts);
         color_ds_id = 'simon2010';
     else
         listexp_data = load_listexp_data(ds_id, 0);

@@ -120,6 +120,8 @@ for midx = 1:numel(model_ids)
     this_error.dataset_idx = pooled_dataset_idx;
     this_error.position_id = 'off_centre';
     this_error.position_label = 'Off-centre';
+    this_error.lateral_errors = lateral_angle_error_metrics( ...
+        pooled_pred, pooled_resp);
 
     if compute_r2_ci || compute_slope_ci
         pooled_listexp.r2_resample = struct('unit', 'condition');

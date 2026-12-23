@@ -11,6 +11,11 @@ function S = assemble_model_output(model_output_dir, dataset_id, aggregate_sofa_
 %   'fit_ci_opts'          Bootstrap options when CIs are recomputed.
 %   'simon2010_hemisphere' For simon2010: 'fold_lr' (default) or 'separate'
 %                          plot/fit view. Caches are always directed/separate.
+%   'load_opts'            Optional fit/plot view filters. For simon2010,
+%                          .simon2010_materials restricts responses to those
+%                          source materials (empty/missing = all). Caches are
+%                          always the full condition set; the material view is
+%                          applied after load. Default: none.
 
 p = inputParser;
 addParameter(p, 'model_ids', {}, @iscell);
@@ -19,6 +24,7 @@ addParameter(p, 'compute_r2_ci', false, @islogical);
 addParameter(p, 'compute_slope_ci', false, @islogical);
 addParameter(p, 'fit_ci_opts', struct(), @isstruct);
 addParameter(p, 'simon2010_hemisphere', 'fold_lr', @(x) ischar(x) || isstring(x));
+addParameter(p, 'load_opts', struct(), @isstruct);
 parse(p, varargin{:});
 opts = p.Results;
 
@@ -111,13 +117,20 @@ else
 end
 
 base_dataset_id = cache_dataset_id;
-listexp_data = load_listexp_data(base_dataset_id, 0, ...
-    struct('simon2010_hemisphere', 'separate'));
+% Always reload the full (simulation) condition set, then apply fit/plot views.
+% The simon2010 material subset is a view applied by apply_simon2010_hemisphere_view.
+load_opts = opts.load_opts;
+if isfield(load_opts, 'simon2010_materials')
+    load_opts = rmfield(load_opts, 'simon2010_materials');
+end
+load_opts.simon2010_hemisphere = 'separate';
+listexp_data = load_listexp_data(base_dataset_id, 0, load_opts);
 listexp_data.listexp_data_id = base_dataset_id;
 
 if strcmp(base_dataset_id, 'simon2010')
     [listexp_data, preds_mean, preds_sem] = apply_simon2010_hemisphere_view( ...
-        listexp_data, opts.simon2010_hemisphere, preds_mean, preds_sem);
+        listexp_data, opts.simon2010_hemisphere, preds_mean, preds_sem, ...
+        opts.load_opts);
 end
 
 eval_cfg = build_assembly_eval_cfg(model_ids, opts);
@@ -130,6 +143,7 @@ S.sofa_name = aggregate_sofa_name;
 S.run_multi_hrtf = is_multi;
 if strcmp(base_dataset_id, 'simon2010')
     S.simon2010_hemisphere = char(string(opts.simon2010_hemisphere));
+    S.simon2010_materials = listexp_data.simon2010_materials;
 end
 if isfield(meta, 'multi_hrtf_sofa_dir')
     S.multi_hrtf_sofa_dir = meta.multi_hrtf_sofa_dir;

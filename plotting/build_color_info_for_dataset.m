@@ -7,7 +7,8 @@ function color_info = build_color_info_for_dataset(listexp_data, dataset_id)
 %                response SEM error bars from raw trial std.
 %  - desena2013: discrete coloring by surround rendering type; marker
 %                shape per listener seating position (1 or 2).
-%  - ramirez2024: uniform filled markers with response SEM error bars.
+%  - ramirez2024: continuous coloring by pan angle (deg); response SEM
+%                error bars from across-subject std.
 
 color_info = [];
 switch dataset_id
@@ -98,7 +99,15 @@ switch dataset_id
             color_info.shape_label = 'Listener position';
         end
     case 'ramirez2024'
-        color_info = struct('kind', 'uniform');
+        if ~isfield(listexp_data, 'avgResponse') || ~istable(listexp_data.avgResponse) ...
+                || ~ismember('ObjectiveDeg', listexp_data.avgResponse.Properties.VariableNames)
+            return
+        end
+        color_info = struct( ...
+            'kind', 'continuous', ...
+            'values', listexp_data.avgResponse.ObjectiveDeg, ...
+            'label', 'Pan angle (deg)', ...
+            'symmetric', false);
     case 'frank2013'
         if ~isfield(listexp_data, 'avgResponse') || ~istable(listexp_data.avgResponse) ...
                 || ~ismember('PanAngleDeg', listexp_data.avgResponse.Properties.VariableNames)

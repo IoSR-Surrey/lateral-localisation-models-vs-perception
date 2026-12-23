@@ -20,6 +20,7 @@ averaged over eight individual HRTFs.
 | --- | --- | --- |
 | Combined-dataset model fit grid | `compare_models_to_perceptual_data` | `figures/model_summary_simon2010_desena2013_frank2013_ramirez2024_llado2026.pdf` |
 | Off-centre model fit grid | `compare_models_to_perceptual_data` | `figures/model_summary_off_centre.pdf` |
+| Per-dataset model fit grids | `compare_models_to_perceptual_data` | `figures/model_summary_<dataset_id>.pdf` (one per dataset in `combined_dataset_ids`) |
 | R² comparison plot | `build_model_output_r2_table` | `figures/model_output_r2_comparison.pdf` |
 | R² / slope table | `build_model_output_r2_table` | `model_output_data/model_output_r2_table.{csv,tex}` |
 | Average run-time table | `build_model_output_r2_table` | `model_output_data/model_output_runtime_table.tex` |
@@ -122,7 +123,7 @@ No perceptual data are tracked in this repository (third-party data). Each
 | --- | --- | --- |
 | frank2013 | public ([IEM ListExData](https://opendata.iem.at/projects/listening_experiment_data/)) | included in `download_dependencies` (or `download_frank2013`) |
 | ramirez2024 | public ([Zenodo 10.5281/zenodo.10655341](https://doi.org/10.5281/zenodo.10655341)) | included in `download_dependencies` (or `download_ramirez2024` then `convert_ramirez2024_xlsx_to_mat`) |
-| simon2010 | on request from the authors | `original data/resultsmain.xls` → `convert_simon2010_xls_to_mat` |
+| simon2010 | perceptual data on request from the authors; `noise.wav` tracked here | `original data/resultsmain.xls` → `convert_simon2010_xls_to_mat` (+ tracked `original data/noise.wav` to recompute) |
 | desena2013 | on request from the authors | `results_localisation_desena2013/<listener>/response_sm*.mat` (+ `output_files_desena2013/*.txt` to recompute) |
 | llado2026 | on request from the authors | `expResultsTable.mat`, `llado2026_allresults.mat` (+ `stimuli_KEMAR/wavfiles/*.wav` to recompute) |
 
@@ -162,8 +163,10 @@ and run the script. Each dataset is evaluated for each HRTF and the results are
 written to `model_output_data/`. This will take a while to run, especially 
 `takanen2013` and `saddler2024` models. Set individual `run_*` flags to `false` 
 to skip models whose dependencies you do not have, or use 
-`recompute_model_ids = {'dietz2011'}` to refresh a single model while keeping 
-the rest of the cache.
+`recompute_model_ids = {'dietz2011'}` to refresh a single model while keeping
+the rest of the cache. HRTF lookup templates under `templates/` are built on
+first use; set `recompute_template_ids = {'dietz2011'}` to rebuild a listed
+template even when a cache file already exists.
 
 ## Reproducing the figures and tables
 
@@ -177,9 +180,9 @@ build_model_output_r2_table         % R^2 plot, R^2/slope table, run-time table
 Defaults in `compare_models_to_perceptual_data.m` match the paper:
 `run_mode = 'combined_from_cache'`, `run_multi_hrtf = true`,
 `multi_hrtf_sofa_dir = 'aux_data/HRTFs/collection/'`, 10 000 bootstrap
-resamples (seed 42) for the R² and slope confidence intervals,
-`simon2010_hemisphere = 'separate'`. Figures are written as vector PDFs to
-`figures/`; tables to `model_output_data/`.
+resamples (seed 42) for the R², slope, and intercept confidence intervals,
+`simon2010_hemisphere = 'separate'`. Figures are written as vector PDFs and
+matching `.fig` files to `figures/`; tables to `model_output_data/`.
 
 Setting `run_mode = 'single'` and `listexp_data_id` evaluates/plots one dataset
 on its own (not part of the paper; also used internally by
@@ -218,11 +221,15 @@ figures/               Generated figures (git-ignored).
 `models/<model>/eval_<model>.m` wrapper (`evaluate_models_for_hrtf`), saves the
 predictions as per-model cache pieces, averages them over HRTFs
 (`aggregate_hrtf_predictions`), fits them to the perceptual responses
-(`func_errormetrics`, `bootstrap_r2_ci`, `bootstrap_slope_ci`) and plots the
-grids (`plot_estimatederror_grid`, `run_combined_off_centre_plot`).
+(`func_errormetrics`, `bootstrap_r2_ci`, `bootstrap_slope_ci`,
+`bootstrap_intercept_ci`) and plots the grids (`plot_estimatederror_grid`,
+`run_combined_off_centre_plot`).
 `build_model_output_r2_table.m` assembles the same cache pieces
 (`assemble_model_output`), computes per-dataset and pooled R²/slope with
 CIs and writes the CSV/LaTeX tables and the R² plot.
+`investigate_extended_re_parameters.m` compares the two rE-stitt2016 and
+rE-kurz2017 parameter settings and writes
+`model_output_data/extended_re_parameters/rE_comparison.csv`.
 
 ## License and citation
 

@@ -7,10 +7,14 @@
 %
 %   figures/model_summary_simon2010_desena2013_frank2013_ramirez2024_llado2026.pdf
 %       Combined-dataset fit: every model's predictions against the pooled
-%       perceptual responses of the five datasets, with R^2 / slope CIs.
+%       perceptual responses of the five datasets, with R^2 / slope /
+%       intercept CIs.
 %   figures/model_summary_off_centre.pdf
 %       Same, restricted to the off-centre listening positions of desena2013,
 %       frank2013 and llado2026 (P1-P3).
+%   figures/model_summary_<dataset_id>.pdf
+%       One grid per dataset in combined_dataset_ids (simon2010, desena2013,
+%       frank2013, ramirez2024, llado2026).
 %
 % Model predictions are averaged over the HRTFs in multi_hrtf_sofa_dir
 % (8 SOFA files: SONICOM P0001/P0003/P0005/P0006 and ARI nh1059/nh1188/
@@ -56,6 +60,7 @@ run_vecchiotti2019 = true; % requires WaveLoc via Docker (Vecchiotti et al., 201
 load_existing_model_output_data = true; % true: load cached outputs, skip recomputation
 save_model_output_data = true;         % true: save outputs after recomputation
 recompute_model_ids = {}; % e.g. {'llado2025'} forces rerun even when cached
+recompute_template_ids = {}; % e.g. {'dietz2011'} rebuilds that HRTF template
 model_output_dir = 'model_output_data';
 use_parallel = true; % false: serial loops for debugging (no parpool / parfor workers)
 run_mode = 'combined_from_cache';       % 'combined_from_cache' | 'combined_recompute' | 'single'
@@ -74,17 +79,25 @@ flag_plot_listexp = 0;
 %   'separate' - keep right-side pairs as separate conditions (axes extend)
 % Keep in sync with simon2010_hemisphere in build_model_output_r2_table.m.
 simon2010_hemisphere = 'separate';
+% Simon (2010) source materials whose responses enter the comparison (fit/plot
+% view only). Any subset of {'noise', 'voice', 'cello', 'percu'}; {} = all
+% four pooled. Models always simulate the noise stimulus (the start of the
+% original noise.wav) on the full condition set, so {'noise'} compares like
+% with like.
+% Keep in sync with simon2010_materials in build_model_output_r2_table.m.
+simon2010_materials = {'noise'};
 
 % Frank (2013) stimulus: false = three 400 ms bursts with 200 ms silence (thesis
 % protocol); true = one 400 ms burst only.
 frank2013_single_burst = true;
 
-% Plot axis behaviour: when true, every tile's xlim equals its ylim (square
-% plot, y=x bisects the axes). When false, x and y scale independently but
-% stay consistent across all tiles in a grid figure.
+% Combined / off-centre grids: when true, every tile's xlim equals its ylim
+% (square plot, y=x bisects the axes). When false, x and y scale
+% independently but stay consistent across all tiles in a grid figure.
+% Individual-dataset grids always use equal x/y limits.
 plot_equal_xy_limits = false;
 
-% Figure export for LaTeX manuscript (vector PDF, paper-width figures).
+% Figure export for LaTeX manuscript (vector PDF + .fig, paper-width figures).
 save_figures = true;
 figure_output_dir = 'figures';
 latex_fig_widths = latex_figure_widths();
@@ -93,9 +106,10 @@ figure_save_opts = struct( ...
     'output_dir', figure_output_dir, ...
     'max_width_pt', latex_fig_widths.paper_width_pt);
 
-% R^2 / slope bootstrap confidence-interval options. The resampling scheme per
-% dataset is defined in load_listexp_data (nested for desena2013/llado2026,
-% condition/case otherwise and for the pooled combined fit).
+% R^2 / slope / intercept bootstrap confidence-interval options. The
+% resampling scheme per dataset is defined in load_listexp_data (nested for
+% desena2013/llado2026, condition/case otherwise and for the pooled combined
+% fit). Intercept CIs are computed whenever slope CIs are.
 compute_r2_ci = true;
 compute_slope_ci = true;
 r2_ci_nboot = 10000;
@@ -202,6 +216,9 @@ if strcmp(listexp_data_id, 'simon2010') || strcmp(listexp_data_id, 'simon2010_se
     end
     load_opts.simon2010_hemisphere = 'separate';
 end
+% simon2010_materials is a fit/plot view applied by apply_simon2010_hemisphere_view
+% (simulation uses all trials).
+dataset_load_opts = struct('simon2010_materials', {simon2010_materials});
 listexp_data = load_listexp_data(listexp_data_id, flag_plot_listexp, load_opts);
 % Model dispatch always uses the base dataset id (stimuli / sign correction).
 if startsWith(listexp_data_id, 'simon2010')
@@ -300,7 +317,8 @@ if ~strcmp(run_mode, 'single')
             'compute_r2_ci', compute_r2_ci, ...
             'compute_slope_ci', compute_slope_ci, ...
             'fit_ci_opts', struct('n_boot', r2_ci_nboot, ...
-            'ci_level', r2_ci_level, 'seed', r2_ci_seed)};
+            'ci_level', r2_ci_level, 'seed', r2_ci_seed), ...
+            'load_opts', dataset_load_opts};
         if strcmp(ds_cache_id, 'simon2010')
             assemble_opts = [assemble_opts, ...
                 {'simon2010_hemisphere', simon2010_plot_hemisphere}]; %#ok<AGROW>
@@ -319,7 +337,8 @@ if ~strcmp(run_mode, 'single')
         pooled_est_yerr = [];
         for dsIdx = 1:numel(combined_results)
             [est_pred, est_resp] = get_saved_prediction_and_response_for_model( ...
-                combined_results{dsIdx}, model_id, simon2010_plot_hemisphere);
+                combined_results{dsIdx}, model_id, simon2010_plot_hemisphere, ...
+                dataset_load_opts);
             est_sem = get_saved_model_sem(combined_results{dsIdx}, model_id);
             pooled_pred = [pooled_pred; est_pred(:)]; %#ok<AGROW>
             pooled_resp = [pooled_resp; est_resp(:)]; %#ok<AGROW>
@@ -334,6 +353,8 @@ if ~strcmp(run_mode, 'single')
         this_error.error = func_errormetrics(pooled_pred, pooled_listexp);
         this_error.model_id = model_id;
         this_error.dataset_idx = pooled_dataset_idx;
+        this_error.lateral_errors = lateral_angle_error_metrics( ...
+            pooled_pred, pooled_resp);
         % Pooled datasets mix native resampling units, so use a condition/case
         % bootstrap over the pooled (response, prediction) pairs.
         fit_ci_opts = struct('n_boot', r2_ci_nboot, 'ci_level', r2_ci_level, ...
@@ -346,6 +367,8 @@ if ~strcmp(run_mode, 'single')
         end
         if compute_slope_ci
             this_error.slope_ci = bootstrap_slope_ci(pooled_pred, pooled_listexp, fit_ci_opts);
+            this_error.intercept_ci = bootstrap_intercept_ci( ...
+                pooled_pred, pooled_listexp, fit_ci_opts);
         end
         if ~isempty(pooled_est_yerr) && numel(pooled_est_yerr) == numel(pooled_pred)
             this_error.est_yerr = pooled_est_yerr;
@@ -360,7 +383,7 @@ if ~strcmp(run_mode, 'single')
     if ~isempty(errors_to_plot)
         combined_color_info = build_combined_color_info_for_datasets( ...
             combined_dataset_ids, errors_to_plot{1}.dataset_idx, ...
-            simon2010_plot_hemisphere);
+            simon2010_plot_hemisphere, {}, dataset_load_opts);
     else
         combined_color_info = [];
     end
@@ -379,6 +402,17 @@ if ~strcmp(run_mode, 'single')
             compute_r2_ci, compute_slope_ci, fit_ci_opts_off, ...
             skip_plot, plot_equal_xy_limits, figure_save_opts, ...
             simon2010_plot_hemisphere);
+    end
+
+    % Also plot one figure per individual dataset from each assembled cache.
+    for dsIdx = 1:numel(combined_results)
+        S = combined_results{dsIdx};
+        if ~isfield(S, 'error_struct_names') || isempty(S.error_struct_names)
+            continue
+        end
+        plot_assembled_single_dataset_output( ...
+            S, skip_plot, true, figure_save_opts, ...
+            simon2010_plot_hemisphere, dataset_load_opts);
     end
     return
 end
@@ -405,9 +439,10 @@ if all_fully_cached && load_existing_model_output_data
       'compute_r2_ci', compute_r2_ci, ...
       'compute_slope_ci', compute_slope_ci, ...
       'fit_ci_opts', fit_ci_opts, ...
-      'simon2010_hemisphere', simon2010_plot_hemisphere);
-  plot_assembled_single_dataset_output(loaded_data, skip_plot, plot_equal_xy_limits, ...
-      figure_save_opts, simon2010_plot_hemisphere);
+      'simon2010_hemisphere', simon2010_plot_hemisphere, ...
+      'load_opts', dataset_load_opts);
+  plot_assembled_single_dataset_output(loaded_data, skip_plot, true, ...
+      figure_save_opts, simon2010_plot_hemisphere, dataset_load_opts);
   return;
 end
 
@@ -450,6 +485,7 @@ eval_cfg = struct( ...
     'run_wang2026', run_wang2026, ...
     'run_vecchiotti2019', run_vecchiotti2019, ...
     'use_parallel', use_parallel, ...
+    'recompute_template_ids', {recompute_template_ids}, ...
     'lvl_dB', 70, ...
     'fLow', 80, ...
     'fHigh', 8000, ...
@@ -542,10 +578,11 @@ else
     preds_sem = struct();
 end
 
-% Optional fold_lr view: responses from native fold loader; preds trial-weighted.
+% Optional fold_lr / materials fit/plot view.
 if strcmp(listexp_data_id, 'simon2010')
     [listexp_data, preds_mean, preds_sem] = apply_simon2010_hemisphere_view( ...
-        listexp_data, simon2010_plot_hemisphere, preds_mean, preds_sem);
+        listexp_data, simon2010_plot_hemisphere, preds_mean, preds_sem, ...
+        dataset_load_opts);
 end
 
 [results, workspace_vars] = build_results_from_predictions( ...
@@ -559,15 +596,18 @@ errors_to_plot = assemble_errors_to_plot(results, enabled_model_ids);
 if ~skip_plot
     single_color_info = build_color_info_for_dataset(listexp_data, listexp_data.listexp_data_id);
     plot_estimatederror_grid(errors_to_plot, listexp_data.listexp_data_id, ...
-        single_color_info, plot_equal_xy_limits, figure_save_opts);
+        single_color_info, true, figure_save_opts);
 end
 
 %% Local functions
 function plot_assembled_single_dataset_output(loaded_data, skip_plot, plot_equal_xy_limits, ...
-    figure_save_opts, simon2010_hemisphere)
+    figure_save_opts, simon2010_hemisphere, dataset_load_opts)
 %PLOT_ASSEMBLED_SINGLE_DATASET_OUTPUT Plot from an assembled cache struct.
 if nargin < 5 || isempty(simon2010_hemisphere)
     simon2010_hemisphere = 'fold_lr';
+end
+if nargin < 6 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
 end
 if ~isfield(loaded_data, 'error_struct_names') || isempty(loaded_data.error_struct_names)
     error('Assembled output has no error_struct_names.');
@@ -583,7 +623,7 @@ for k = 1:numel(loaded_data.error_struct_names)
 end
 
 cached_listexp_data = load_listexp_for_view(loaded_data.listexp_data_id, ...
-    simon2010_hemisphere);
+    simon2010_hemisphere, dataset_load_opts);
 cached_color_info = build_color_info_for_dataset( ...
     cached_listexp_data, loaded_data.listexp_data_id);
 if ~skip_plot
@@ -624,17 +664,21 @@ end
 end
 
 function [est_pred, est_resp] = get_saved_prediction_and_response_for_model( ...
-    S, model_id, simon2010_hemisphere)
+    S, model_id, simon2010_hemisphere, dataset_load_opts)
 %GET_SAVED_PREDICTION_AND_RESPONSE_FOR_MODEL Predictions and responses for a model.
 if nargin < 3 || isempty(simon2010_hemisphere)
     simon2010_hemisphere = 'fold_lr';
+end
+if nargin < 4 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
 end
 est_pred = get_saved_model_predictions(S, model_id);
 if ~isfield(S, 'listexp_data_id')
     error('Missing listexp_data_id in saved output.');
 end
 
-listexp_data_local = load_listexp_for_view(S.listexp_data_id, simon2010_hemisphere);
+listexp_data_local = load_listexp_for_view(S.listexp_data_id, ...
+    simon2010_hemisphere, dataset_load_opts);
 est_resp = listexp_data_local.avgResponseVector(:);
 
 if numel(est_pred) ~= numel(est_resp)
@@ -643,10 +687,17 @@ if numel(est_pred) ~= numel(est_resp)
 end
 end
 
-function listexp_data = load_listexp_for_view(dataset_id, simon2010_hemisphere)
+function listexp_data = load_listexp_for_view(dataset_id, simon2010_hemisphere, ...
+    dataset_load_opts)
 %LOAD_LISTEXP_FOR_VIEW Load perceptual data for the current fit/plot view.
+if nargin < 3 || isempty(dataset_load_opts)
+    dataset_load_opts = struct();
+end
 if startsWith(dataset_id, 'simon2010')
     load_opts = struct('simon2010_hemisphere', simon2010_hemisphere);
+    if isfield(dataset_load_opts, 'simon2010_materials')
+        load_opts.simon2010_materials = dataset_load_opts.simon2010_materials;
+    end
     listexp_data = load_listexp_data('simon2010', 0, load_opts);
     listexp_data.listexp_data_id = 'simon2010';
 else
